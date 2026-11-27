@@ -1,0 +1,35 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: loan-application
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3307}/${DB_NAME:loan_db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:loan_user}
+    password: ${DB_PASSWORD:loan_password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+    # HikariCP Connection Pool Configuration
+    hikari:
+      pool-name: LoanAppHikariPool
+      maximum-pool-size: 10           # Max active + idle connections to MySQL
+      minimum-idle: 5                 # Minimum ready connections kept open
+      connection-timeout: 5000        # Wait max 5s for a connection before failing fast
+      idle-timeout: 300000            # Close extra idle connections after 5 minutes
+      max-lifetime: 1500000           # Retire connections after 25m (< MySQL wait_timeout)
+      leak-detection-threshold: 10000 # Log warning if a connection is held > 10s
+
+  jpa:
+    hibernate:
+      ddl-auto: update                # Auto-create/update tables in dev (never use in prod!)
+    open-in-view: false               # Release DB connection as soon as Service finishes
+    show-sql: true                    # Print Hibernate-generated SQL in logs
+    properties:
+      hibernate:
+        format_sql: true              # Pretty-print SQL in logs
+
+logging:
+  level:
+    com.zaxxer.hikari: INFO
