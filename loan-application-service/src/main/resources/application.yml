@@ -1,0 +1,52 @@
+server:
+  port: 8080
+
+services:
+  user-service:
+    url: ${USER_SERVICE_URL:http://localhost:8081}
+
+spring:
+  application:
+    name: loan-application-service
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3307}/${DB_NAME:loan_db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:loan_svc}
+    password: ${DB_PASSWORD:loan_svc_password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+    hikari:
+      pool-name: LoanServiceHikariPool
+      maximum-pool-size: 10   
+      minimum-idle: 5                 # Pre-warmed idle connections 
+      connection-timeout: 5000        
+      idle-timeout: 300000            
+      max-lifetime: 1500000           
+      leak-detection-threshold: 10000 # log if a connection is held for longer
+
+  jpa:
+    hibernate:
+      ddl-auto: update                
+    open-in-view: false               # Return HikariCP connection as soon as @Service completes
+    show-sql: false                   # Route SQL through Logback (org.hibernate.SQL) instead of raw System.out
+
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000     # tcp connection 
+            read-timeout: 5000        # for response timeout 
+            logger-level: basic
+          user-service:
+            connect-timeout: 2000    # for tcp connection 
+            read-timeout: 3000       # for response timeout 
+            logger-level: full        
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} | %-5level | [${spring.application.name}] | %-22.22logger{0} : %msg%n"
+  level:
+    com.zaxxer.hikari: INFO
+    org.hibernate.SQL: DEBUG          # Compact 1-line SQL logs; change to INFO to hide SQL
+    com.loanapp.client.UserServiceClient: DEBUG

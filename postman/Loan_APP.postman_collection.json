@@ -1,0 +1,361 @@
+{
+  "info": {
+    "name": "Loan_APP Microservices Demo",
+    "description": "End-to-end demo collection for user-service (port 8081) and loan-application-service (port 8080) communicating via OpenFeign.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "userServiceUrl", "value": "http://localhost:8081" },
+    { "key": "loanServiceUrl", "value": "http://localhost:8080" },
+    { "key": "highUserId", "value": "1" },
+    { "key": "midUserId", "value": "2" },
+    { "key": "lowUserId", "value": "3" },
+    { "key": "tempUserId", "value": "4" },
+    { "key": "tempUserEmail", "value": "temp.user@example.com" },
+    { "key": "approvedLoanId", "value": "1" },
+    { "key": "pendingLoanId", "value": "2" }
+  ],
+  "item": [
+    {
+      "name": "1. User Service (8081)",
+      "item": [
+        {
+          "name": "1.1 Create High-Score User (790) - 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('highUserId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aarav Sharma\",\n  \"email\": \"aarav.high.{{$randomInt}}@example.com\",\n  \"monthlyIncome\": 100000,\n  \"creditScore\": 790\n}"
+            },
+            "url": "{{userServiceUrl}}/api/users"
+          }
+        },
+        {
+          "name": "1.2 Create Mid-Score User (700) - 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('midUserId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Riya Patel\",\n  \"email\": \"riya.mid.{{$randomInt}}@example.com\",\n  \"monthlyIncome\": 90000,\n  \"creditScore\": 700\n}"
+            },
+            "url": "{{userServiceUrl}}/api/users"
+          }
+        },
+        {
+          "name": "1.3 Create Low-Score User (580) - 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('lowUserId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kabir Verma\",\n  \"email\": \"kabir.low.{{$randomInt}}@example.com\",\n  \"monthlyIncome\": 80000,\n  \"creditScore\": 580\n}"
+            },
+            "url": "{{userServiceUrl}}/api/users"
+          }
+        },
+        {
+          "name": "1.4 Get High-Score User By ID - 200",
+          "request": {
+            "method": "GET",
+            "url": "{{userServiceUrl}}/api/users/{{highUserId}}"
+          }
+        },
+        {
+          "name": "1.5 Get All Users - 200",
+          "request": {
+            "method": "GET",
+            "url": "{{userServiceUrl}}/api/users"
+          }
+        },
+        {
+          "name": "1.6 Validation Error (Invalid DTO) - 400",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"monthlyIncome\": -500,\n  \"creditScore\": 150\n}"
+            },
+            "url": "{{userServiceUrl}}/api/users"
+          }
+        },
+        {
+          "name": "1.7 Create Temp User (for Update/Delete/409) - 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('tempUserId', data.id);",
+                  "    pm.collectionVariables.set('tempUserEmail', data.email);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Temp User\",\n  \"email\": \"temp.user.{{$randomInt}}@example.com\",\n  \"monthlyIncome\": 75000,\n  \"creditScore\": 720\n}"
+            },
+            "url": "{{userServiceUrl}}/api/users"
+          }
+        },
+        {
+          "name": "1.8 Update Temp User - 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('tempUserEmail', data.email);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Temp User Updated\",\n  \"email\": \"{{tempUserEmail}}\",\n  \"monthlyIncome\": 95000,\n  \"creditScore\": 760\n}"
+            },
+            "url": "{{userServiceUrl}}/api/users/{{tempUserId}}"
+          }
+        },
+        {
+          "name": "1.9 Duplicate Email Conflict - 409",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate Person\",\n  \"email\": \"{{tempUserEmail}}\",\n  \"monthlyIncome\": 60000,\n  \"creditScore\": 700\n}"
+            },
+            "url": "{{userServiceUrl}}/api/users"
+          }
+        },
+        {
+          "name": "1.10 Delete Temp User - 204",
+          "request": {
+            "method": "DELETE",
+            "url": "{{userServiceUrl}}/api/users/{{tempUserId}}"
+          }
+        },
+        {
+          "name": "1.11 Get Deleted User (Not Found) - 404",
+          "request": {
+            "method": "GET",
+            "url": "{{userServiceUrl}}/api/users/{{tempUserId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Loan Application Service (8080 -> Feign -> 8081)",
+      "item": [
+        {
+          "name": "2.1 Apply Loan - Auto APPROVED (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('approvedLoanId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{highUserId}},\n  \"requestedAmount\": 240000,\n  \"tenureMonths\": 12,\n  \"purpose\": \"Home Renovation\"\n}"
+            },
+            "url": "{{loanServiceUrl}}/api/loans"
+          }
+        },
+        {
+          "name": "2.2 Apply Loan - PENDING_REVIEW (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('pendingLoanId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{midUserId}},\n  \"requestedAmount\": 180000,\n  \"tenureMonths\": 12,\n  \"purpose\": \"Education\"\n}"
+            },
+            "url": "{{loanServiceUrl}}/api/loans"
+          }
+        },
+        {
+          "name": "2.3 Manual Review - Approve Pending Loan (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approved\": true,\n  \"reason\": \"Verified salary slips and bank statements\"\n}"
+            },
+            "url": "{{loanServiceUrl}}/api/loans/{{pendingLoanId}}/decision"
+          }
+        },
+        {
+          "name": "2.4 Repeat Review on Finalized Loan - 409 Conflict",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approved\": false,\n  \"reason\": \"Trying to change already approved loan\"\n}"
+            },
+            "url": "{{loanServiceUrl}}/api/loans/{{pendingLoanId}}/decision"
+          }
+        },
+        {
+          "name": "2.5 Apply Loan - Low Score REJECTED (201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{lowUserId}},\n  \"requestedAmount\": 50000,\n  \"tenureMonths\": 12,\n  \"purpose\": \"Travel\"\n}"
+            },
+            "url": "{{loanServiceUrl}}/api/loans"
+          }
+        },
+        {
+          "name": "2.6 Get Loan By ID - 200",
+          "request": {
+            "method": "GET",
+            "url": "{{loanServiceUrl}}/api/loans/{{approvedLoanId}}"
+          }
+        },
+        {
+          "name": "2.7 Get Loans By User (Cross-Service Feign) - 200",
+          "request": {
+            "method": "GET",
+            "url": "{{loanServiceUrl}}/api/loans/user/{{highUserId}}"
+          }
+        },
+        {
+          "name": "2.8 Filter & Paginate Loans (JPQL + Pageable) - 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{loanServiceUrl}}/api/loans?status=APPROVED&minAmount=100000&page=0&size=5",
+              "host": ["{{loanServiceUrl}}"],
+              "path": ["api", "loans"],
+              "query": [
+                { "key": "status", "value": "APPROVED" },
+                { "key": "minAmount", "value": "100000" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "5" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Microservice Resilience & Error Decoding",
+      "item": [
+        {
+          "name": "3.1 Missing Remote User -> Feign ErrorDecoder (404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 999999,\n  \"requestedAmount\": 50000,\n  \"tenureMonths\": 12,\n  \"purpose\": \"Test 404 ErrorDecoder\"\n}"
+            },
+            "url": "{{loanServiceUrl}}/api/loans"
+          }
+        },
+        {
+          "name": "3.2 User Service Stopped -> Fail Fast (503)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{highUserId}},\n  \"requestedAmount\": 50000,\n  \"tenureMonths\": 12,\n  \"purpose\": \"Stop user-service (8081) before clicking Send\"\n}"
+            },
+            "url": "{{loanServiceUrl}}/api/loans"
+          }
+        }
+      ]
+    }
+  ]
+}
