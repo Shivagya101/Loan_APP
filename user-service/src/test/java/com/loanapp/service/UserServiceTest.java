@@ -14,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -111,7 +112,7 @@ class UserServiceTest {
     @DisplayName("updateUser: updates fields when email is not taken by another user")
     void updateUser_updatesFields_whenValid() {
         User existing = new User("Old Name", "old@example.com", new BigDecimal("50000.00"), 680);
-        UpdateUserRequest updateReq = new UpdateUserRequest(
+        UpdateUserRequest updateUserRequest = new UpdateUserRequest(
                 "New Name",
                 "new@example.com",
                 new BigDecimal("80000.00"),
@@ -122,12 +123,36 @@ class UserServiceTest {
         when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        UserResponse updated = userService.updateUser(1L, updateReq);
+        UserResponse updated = userService.updateUser(1L, updateUserRequest);
 
         assertThat(updated.name()).isEqualTo("New Name");
         assertThat(updated.email()).isEqualTo("new@example.com");
         assertThat(updated.monthlyIncome()).isEqualByComparingTo("80000.00");
         assertThat(updated.creditScore()).isEqualTo(760);
+    }
+
+    @Test
+    @DisplayName("updateUser: throws DuplicateEmailException when email belongs to another user")
+    void updateUser_throwsDuplicateEmailException_whenEmailTakenByAnotherUser() {
+        User existingUser = new User("Alice", "alice@example.com", new BigDecimal("50000.00"), 680);
+        User anotherUser = new User("Bob", "bob@example.com", new BigDecimal("70000.00"), 750);
+        ReflectionTestUtils.setField(anotherUser, "id", 2L);
+
+        UpdateUserRequest updateUserRequest = new UpdateUserRequest(
+                "Alice Updated",
+                "BOB@example.com",
+                new BigDecimal("80000.00"),
+                760
+        );
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
+        when(userRepository.findByEmail("bob@example.com")).thenReturn(Optional.of(anotherUser));
+
+        assertThatThrownBy(() -> userService.updateUser(1L, updateUserRequest))
+                .isInstanceOf(DuplicateEmailException.class)
+                .hasMessageContaining("bob@example.com");
+
+        verify(userRepository, never()).save(any());
     }
 
     @Test

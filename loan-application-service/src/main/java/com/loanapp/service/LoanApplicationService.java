@@ -58,14 +58,14 @@ public class LoanApplicationService {
         );
 
         LoanApplication savedLoan = loanApplicationRepository.save(loanApplication);
-        return LoanResponse.from(savedLoan);
+        return LoanResponse.fromEntity(savedLoan);
     }
 
     @Transactional(readOnly = true)
     public LoanResponse getLoanById(Long loanId) {
         LoanApplication existingLoan = loanApplicationRepository.findById(loanId)
                 .orElseThrow(() -> new LoanNotFoundException(loanId));
-        return LoanResponse.from(existingLoan);
+        return LoanResponse.fromEntity(existingLoan);
     }
 
     @Transactional(readOnly = true)
@@ -78,7 +78,7 @@ public class LoanApplicationService {
         } else {
             loanPage = loanApplicationRepository.findAll(pageable);
         }
-        return loanPage.map(LoanResponse::from);
+        return loanPage.map(LoanResponse::fromEntity);
     }
 
     @Transactional(readOnly = true)
@@ -87,7 +87,7 @@ public class LoanApplicationService {
         userServiceClient.getUserById(userId);
         return loanApplicationRepository.findByUserId(userId)
                 .stream()
-                .map(LoanResponse::from)
+                .map(LoanResponse::fromEntity)
                 .toList();
     }
 
@@ -104,6 +104,6 @@ public class LoanApplicationService {
         existingLoan.setDecisionReason(reviewLoanRequest.reason().trim());
 
         LoanApplication updatedLoan = loanApplicationRepository.save(existingLoan);
-        return LoanResponse.from(updatedLoan);
+        return LoanResponse.fromEntity(updatedLoan);
     }
 }

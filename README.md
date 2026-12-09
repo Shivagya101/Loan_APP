@@ -15,7 +15,7 @@ A Spring Boot backend for user registration, loan applications, and automated/ma
 ### Phase 2 — Modular Monolith & Loan Underwriting
 - Organized User and Loan functionality into separate internal modules within a single application, keeping module boundaries clean (storing `userId` by reference without cross-module repository access).
 - Implemented `LoanApprovalService` as a domain service for loan eligibility checks alongside `LoanApplicationService` for workflow and persistence.
-- Added derived queries, JPQL filtering with `Pageable` pagination/sorting, a Native SQL aggregation query for total approved exposure, and manual review support for `PENDING_REVIEW` loans.
+- Added derived queries, JPQL filtering with `Pageable` pagination/sorting, a JPQL aggregation query (`SUM`) for total approved exposure, and manual review support for `PENDING_REVIEW` loans.
 
 ### Phase 3 — Microservices Architecture
 - Extracted `user-service` (port `8081`) and `loan-application-service` (port `8080`) into two standalone Spring Boot applications.
@@ -45,7 +45,7 @@ Client / Postman
 - **Inter-Service Communication:** Spring Cloud OpenFeign (`2026.0.0`)
 - **Database & Pooling:** MySQL 8.4 (Docker Compose), Hibernate ORM, HikariCP
 - **Build Tool:** Maven Wrapper (`mvnw` / `mvnw.cmd`)
-- **Testing:** JUnit 5, Mockito, Spring Boot Test (`MockMvc`, `@MockitoBean`)
+- **Testing:** JUnit 5, Mockito, Spring Boot Test (`@DataJpaTest`, `MockMvc`, `@MockitoBean`)
 
 ---
 
@@ -55,7 +55,7 @@ Client / Postman
 Loan_APP/
 ├── docker-compose.yml              # MySQL 8.4 container (host port 3307 -> 3306)
 ├── docker/
-│   └── init-databases.sql          # Creates user_db, loan_db, user_svc, loan_svc
+│   └── init-databases.sql          # Creates dev + test DBs (user_db, user_test_db, loan_db, loan_test_db) & users
 ├── postman/
 │   └── Loan_APP.postman_collection.json
 ├── user-service/                   # Standalone microservice (Port 8081)
@@ -128,7 +128,7 @@ From the repository root:
 ```bash
 docker compose up -d
 ```
-This starts MySQL on `localhost:3307` and automatically runs `docker/init-databases.sql` to create `user_db` and `loan_db` along with their dedicated users.
+This starts MySQL on `localhost:3307` and automatically runs `docker/init-databases.sql` to create `user_db`, `loan_db`, their isolated test databases (`user_test_db`, `loan_test_db`), and dedicated least-privilege users.
 
 ### 2. Run Both Microservices
 Open two terminals:
@@ -152,14 +152,14 @@ Import [postman/Loan_APP.postman_collection.json](postman/Loan_APP.postman_colle
 
 ## Running Tests
 
-Make sure the Docker MySQL container is running (`docker compose up -d`), then run each service's test suite independently:
+Make sure the Docker MySQL container is running (`docker compose up -d`), then run each service's test suite independently. Integration tests activate the Spring `test` profile (`src/test/resources/application-test.yml`) to run against isolated `user_test_db` and `loan_test_db` schemas with `@Transactional` rollback so they never interfere with dev/Postman data:
 
 ```bash
-# user-service (13 tests: unit + MockMvc integration + context load)
+# user-service (17 tests: unit + MockMvc integration + context load)
 cd user-service
 ./mvnw clean test             # Windows: .\mvnw.cmd clean test
 
-# loan-application-service (14 tests: domain unit + MockMvc integration with @MockitoBean + context load)
+# loan-application-service (31 tests: unit + @DataJpaTest repository + Feign ErrorDecoder + MockMvc integration + context load)
 cd loan-application-service
 ./mvnw clean test             # Windows: .\mvnw.cmd clean test
 ```

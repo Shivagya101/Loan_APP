@@ -35,21 +35,21 @@ public class UserService {
                 createUserRequest.creditScore()
         );
         User persistedUser = userRepository.save(newUser);
-        return UserResponse.from(persistedUser);
+        return UserResponse.fromEntity(persistedUser);
     }
 
     @Transactional(readOnly = true)
     public UserResponse getUserById(Long userId) {
         User existingUser = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));
-        return UserResponse.from(existingUser);
+        return UserResponse.fromEntity(existingUser);
     }
 
     @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
         return userRepository.findAll()
                 .stream()
-                .map(UserResponse::from)
+                .map(UserResponse::fromEntity)
                 .toList();
     }
 
@@ -71,7 +71,7 @@ public class UserService {
         existingUser.setCreditScore(updateUserRequest.creditScore());
 
         User updatedUser = userRepository.save(existingUser);
-        return UserResponse.from(updatedUser);
+        return UserResponse.fromEntity(updatedUser);
     }
 
     @Transactional

@@ -5,17 +5,11 @@ import com.loanapp.exception.DownstreamServiceException;
 import com.loanapp.exception.UserNotFoundException;
 import feign.Response;
 import feign.codec.ErrorDecoder;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.InputStream;
 
 public class UserServiceErrorDecoder implements ErrorDecoder {
-
-    private static final Logger log = LoggerFactory.getLogger(UserServiceErrorDecoder.class);
-    private static final String DEFAULT_NOT_FOUND_MESSAGE =
-            "User not found (user-service returned HTTP 404 with no error details)";
 
     private final ErrorDecoder defaultDecoder = new Default();
     private final ObjectMapper objectMapper;
@@ -29,7 +23,7 @@ public class UserServiceErrorDecoder implements ErrorDecoder {
         int status = response.status();
 
         if (status == 404) {
-            return new UserNotFoundException(extractErrorMessage(response));
+            return new UserNotFoundException(readErrorMessage(response));
         }
 
         if (status >= 500) {
@@ -40,19 +34,12 @@ public class UserServiceErrorDecoder implements ErrorDecoder {
         return defaultDecoder.decode(methodKey, response);
     }
 
-    private String extractErrorMessage(Response response) {
-        if (response.body() == null) {
-            log.warn("user-service returned HTTP 404 with an empty response body");
-            return DEFAULT_NOT_FOUND_MESSAGE;
-        }
+    private String readErrorMessage(Response response) {
         try (InputStream bodyStream = response.body().asInputStream()) {
             ApiErrorResponse errorResponse = objectMapper.readValue(bodyStream, ApiErrorResponse.class);
-            if (errorResponse != null && errorResponse.message() != null && !errorResponse.message().isBlank()) {
-                return errorResponse.message();
-            }
-        } catch (Exception ex) {
-            log.warn("Could not parse 404 error body from user-service: {}", ex.getMessage());
+            return errorResponse.errorMessage();
+        } catch (Exception exception) {
+            return "Requested user was not found in user-service";
         }
-        return DEFAULT_NOT_FOUND_MESSAGE;
     }
 }

@@ -8,29 +8,29 @@ import java.util.Map;
 public record ApiErrorResponse(
         LocalDateTime timestamp,
         int status,
-        String error,
-        String message,
+        String errorType,
+        String errorMessage,
         Map<String, String> fieldErrors
 ) {
-    public static ApiErrorResponse createError(HttpStatus httpStatus, String message) {
+    public static ApiErrorResponse createError(HttpStatus httpStatus, String errorMessage) {
         return new ApiErrorResponse(
                 LocalDateTime.now(),
                 httpStatus.value(),
                 httpStatus.getReasonPhrase(),
-                message,
+                errorMessage,
                 Map.of()
         );
     }
 
     public static ApiErrorResponse createValidationError(
             HttpStatus httpStatus,
-            String message,
+            String errorMessage,
             Map<String, String> fieldErrors) {
         return new ApiErrorResponse(
                 LocalDateTime.now(),
                 httpStatus.value(),
                 httpStatus.getReasonPhrase(),
-                message,
+                errorMessage,
                 fieldErrors
         );
     }

@@ -16,16 +16,16 @@ public record LoanResponse(
         String decisionReason,
         LocalDateTime createdAt
 ) {
-    public static LoanResponse from(LoanApplication loan) {
+    public static LoanResponse fromEntity(LoanApplication loanApplication) {
         return new LoanResponse(
-                loan.getId(),
-                loan.getUserId(),
-                loan.getRequestedAmount(),
-                loan.getTenureMonths(),
-                loan.getPurpose(),
-                loan.getStatus(),
-                loan.getDecisionReason(),
-                loan.getCreatedAt()
+                loanApplication.getId(),
+                loanApplication.getUserId(),
+                loanApplication.getRequestedAmount(),
+                loanApplication.getTenureMonths(),
+                loanApplication.getPurpose(),
+                loanApplication.getStatus(),
+                loanApplication.getDecisionReason(),
+                loanApplication.getCreatedAt()
         );
     }
 }

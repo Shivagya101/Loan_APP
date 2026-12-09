@@ -17,15 +17,12 @@ public interface LoanApplicationRepository extends JpaRepository<LoanApplication
 
     Page<LoanApplication> findByStatus(LoanStatus status, Pageable pageable);
 
-    @Query("SELECT l FROM LoanApplication l WHERE l.status = :status AND l.requestedAmount >= :minAmount")
+    @Query("SELECT loan FROM LoanApplication loan WHERE loan.status = :status AND loan.requestedAmount >= :minAmount")
     Page<LoanApplication> findByStatusAndMinAmount(
             @Param("status") LoanStatus status,
             @Param("minAmount") BigDecimal minAmount,
             Pageable pageable);
 
-    @Query(
-            value = "SELECT COALESCE(SUM(requested_amount), 0) FROM loan_applications WHERE user_id = :userId AND status = 'APPROVED'",
-            nativeQuery = true
-    )
+    @Query("SELECT COALESCE(SUM(loan.requestedAmount), 0) FROM LoanApplication loan WHERE loan.userId = :userId AND loan.status = com.loanapp.entity.LoanStatus.APPROVED")
     BigDecimal sumApprovedAmountByUserId(@Param("userId") Long userId);
 }

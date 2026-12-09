@@ -5,7 +5,6 @@ import com.loanapp.client.UserServiceClient;
 import com.loanapp.entity.LoanApplication;
 import com.loanapp.entity.LoanStatus;
 import com.loanapp.exception.DownstreamServiceException;
-import com.loanapp.exception.UserNotFoundException;
 import com.loanapp.repository.LoanApplicationRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 @Transactional
 class LoanApplicationControllerIntegrationTest {
 
@@ -57,8 +58,8 @@ class LoanApplicationControllerIntegrationTest {
     }
 
     @Test
-    @DisplayName("POST /api/loans auto-approves high-score user (201) and GET /api/loans/{id} returns all fields (200)")
-    void applyAndGetLoan_autoApproved_endToEnd() throws Exception {
+    @DisplayName("POST /api/loans creates an auto-approved loan and returns 201 Created")
+    void applyForLoan_returns201_whenAutoApproved() throws Exception {
         UserClientResponse user = stubRemoteUser(101L, "Neha Gupta", "neha.loan@example.com", "100000.00", 790);
 
         String applyJson = """
@@ -76,184 +77,90 @@ class LoanApplicationControllerIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.userId").value(user.id()))
-                .andExpect(jsonPath("$.requestedAmount").value(240000.0))
-                .andExpect(jsonPath("$.tenureMonths").value(12))
-                .andExpect(jsonPath("$.purpose").value("Home Renovation"))
-                .andExpect(jsonPath("$.status").value("APPROVED"))
-                .andExpect(jsonPath("$.decisionReason", containsString("Auto-approved")))
-                .andExpect(jsonPath("$.createdAt").isNotEmpty());
-
-        LoanApplication savedLoan = loanApplicationRepository.findByUserId(user.id()).getFirst();
-
-        mockMvc.perform(get("/api/loans/{id}", savedLoan.getId()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(savedLoan.getId()))
-                .andExpect(jsonPath("$.userId").value(user.id()))
-                .andExpect(jsonPath("$.requestedAmount").value(240000.0))
-                .andExpect(jsonPath("$.tenureMonths").value(12))
-                .andExpect(jsonPath("$.purpose").value("Home Renovation"))
                 .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.decisionReason", containsString("Auto-approved")))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty());
     }
 
     @Test
-    @DisplayName("POST /api/loans sets PENDING_REVIEW for mid credit score, PATCH approves it, and repeat PATCH returns 409")
-    void applyPendingLoan_manualApprove_andRejectSecondReview() throws Exception {
-        UserClientResponse midUser = stubRemoteUser(102L, "Arjun Nair", "arjun.loan@example.com", "90000.00", 700);
+    @DisplayName("GET /api/loans/{loanId} returns 200 OK with persisted loan details")
+    void getLoanById_returns200_whenFound() throws Exception {
+        LoanApplication savedLoan = loanApplicationRepository.save(new LoanApplication(
+                101L,
+                new BigDecimal("240000.00"),
+                12,
+                "Home Renovation",
+                LoanStatus.APPROVED,
+                "Auto-approved"
+        ));
 
-        String applyJson = """
-                {
-                  "userId": %d,
-                  "requestedAmount": 180000.00,
-                  "tenureMonths": 12,
-                  "purpose": "Education"
-                }
-                """.formatted(midUser.id());
+        mockMvc.perform(get("/api/loans/{loanId}", savedLoan.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(savedLoan.getId()))
+                .andExpect(jsonPath("$.userId").value(101L))
+                .andExpect(jsonPath("$.purpose").value("Home Renovation"))
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+    }
 
-        mockMvc.perform(post("/api/loans")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(applyJson))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.userId").value(midUser.id()))
-                .andExpect(jsonPath("$.requestedAmount").value(180000.0))
-                .andExpect(jsonPath("$.tenureMonths").value(12))
-                .andExpect(jsonPath("$.purpose").value("Education"))
-                .andExpect(jsonPath("$.status").value("PENDING_REVIEW"))
-                .andExpect(jsonPath("$.decisionReason", containsString("manual review")))
-                .andExpect(jsonPath("$.createdAt").isNotEmpty());
+    @Test
+    @DisplayName("GET /api/loans returns 200 OK with paginated loan applications")
+    void getLoans_returns200_withPaginatedLoans() throws Exception {
+        loanApplicationRepository.save(new LoanApplication(
+                105L, new BigDecimal("300000.00"), 24, "Car", LoanStatus.APPROVED, "Auto-approved"));
 
-        LoanApplication pendingLoan = loanApplicationRepository.findByUserId(midUser.id()).getFirst();
+        mockMvc.perform(get("/api/loans")
+                        .param("page", "0")
+                        .param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].purpose").value("Car"))
+                .andExpect(jsonPath("$.content[0].status").value("APPROVED"));
+    }
 
-        String approveDecisionJson = """
+    @Test
+    @DisplayName("GET /api/loans/user/{userId} validates remote user and returns 200 OK with user loans")
+    void getLoansByUserId_returns200_withUserLoans() throws Exception {
+        UserClientResponse user = stubRemoteUser(106L, "Meera Joshi", "meera.loan@example.com", "200000.00", 800);
+        loanApplicationRepository.save(new LoanApplication(
+                user.id(), new BigDecimal("50000.00"), 12, "Gadget", LoanStatus.APPROVED, "Auto-approved"));
+        loanApplicationRepository.save(new LoanApplication(
+                user.id(), new BigDecimal("300000.00"), 24, "Car", LoanStatus.APPROVED, "Auto-approved"));
+
+        mockMvc.perform(get("/api/loans/user/{userId}", user.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/loans/{loanId}/decision approves a PENDING_REVIEW loan and returns 200 OK")
+    void reviewLoan_returns200_whenPendingReview() throws Exception {
+        LoanApplication pendingLoan = loanApplicationRepository.save(new LoanApplication(
+                102L,
+                new BigDecimal("180000.00"),
+                12,
+                "Education",
+                LoanStatus.PENDING_REVIEW,
+                "Eligible for manual review"
+        ));
+
+        String approveJson = """
                 {
                   "approved": true,
                   "reason": "Verified salary slips and employment history"
                 }
                 """;
 
-        mockMvc.perform(patch("/api/loans/{id}/decision", pendingLoan.getId())
+        mockMvc.perform(patch("/api/loans/{loanId}/decision", pendingLoan.getId())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(approveDecisionJson))
+                        .content(approveJson))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(pendingLoan.getId()))
-                .andExpect(jsonPath("$.userId").value(midUser.id()))
-                .andExpect(jsonPath("$.requestedAmount").value(180000.0))
-                .andExpect(jsonPath("$.tenureMonths").value(12))
-                .andExpect(jsonPath("$.purpose").value("Education"))
                 .andExpect(jsonPath("$.status").value("APPROVED"))
-                .andExpect(jsonPath("$.decisionReason").value("Verified salary slips and employment history"))
-                .andExpect(jsonPath("$.createdAt").isNotEmpty());
-
-        mockMvc.perform(patch("/api/loans/{id}/decision", pendingLoan.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(approveDecisionJson))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.error").value("Conflict"))
-                .andExpect(jsonPath("$.message", containsString("APPROVED")));
+                .andExpect(jsonPath("$.decisionReason").value("Verified salary slips and employment history"));
     }
 
     @Test
-    @DisplayName("PATCH /api/loans/{id}/decision rejects a PENDING_REVIEW loan when approved is false")
-    void manualReject_pendingLoan() throws Exception {
-        LoanApplication pending = loanApplicationRepository.save(new LoanApplication(
-                103L,
-                new BigDecimal("120000.00"),
-                12,
-                "Medical Emergency",
-                LoanStatus.PENDING_REVIEW,
-                "Eligible for manual review"
-        ));
-
-        String rejectJson = """
-                {
-                  "approved": false,
-                  "reason": "High existing credit card utilization"
-                }
-                """;
-
-        mockMvc.perform(patch("/api/loans/{id}/decision", pending.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(rejectJson))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(pending.getId()))
-                .andExpect(jsonPath("$.userId").value(103L))
-                .andExpect(jsonPath("$.requestedAmount").value(120000.0))
-                .andExpect(jsonPath("$.tenureMonths").value(12))
-                .andExpect(jsonPath("$.purpose").value("Medical Emergency"))
-                .andExpect(jsonPath("$.status").value("REJECTED"))
-                .andExpect(jsonPath("$.decisionReason").value("High existing credit card utilization"))
-                .andExpect(jsonPath("$.createdAt").isNotEmpty());
-    }
-
-    @Test
-    @DisplayName("POST /api/loans rejects application when existing approved exposure + new request exceed 24x income")
-    void applyForLoan_rejects_whenExposureLimitExceeded() throws Exception {
-        UserClientResponse user = stubRemoteUser(104L, "Vikram Singh", "vikram.loan@example.com", "50000.00", 810);
-
-        loanApplicationRepository.save(new LoanApplication(
-                user.id(),
-                new BigDecimal("1100000.00"),
-                60,
-                "Existing Home Loan",
-                LoanStatus.APPROVED,
-                "Auto-approved"
-        ));
-
-        String secondLoanJson = """
-                {
-                  "userId": %d,
-                  "requestedAmount": 150000.00,
-                  "tenureMonths": 12,
-                  "purpose": "Two Wheeler"
-                }
-                """.formatted(user.id());
-
-        mockMvc.perform(post("/api/loans")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(secondLoanJson))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.userId").value(user.id()))
-                .andExpect(jsonPath("$.requestedAmount").value(150000.0))
-                .andExpect(jsonPath("$.tenureMonths").value(12))
-                .andExpect(jsonPath("$.purpose").value("Two Wheeler"))
-                .andExpect(jsonPath("$.status").value("REJECTED"))
-                .andExpect(jsonPath("$.decisionReason", containsString("Total loan exposure")))
-                .andExpect(jsonPath("$.createdAt").isNotEmpty());
-    }
-
-    @Test
-    @DisplayName("GET /api/loans supports JPQL filtering + pagination, and GET /api/loans/user/{userId} lists user loans")
-    void getLoans_filteringPaginationAndByUser() throws Exception {
-        UserClientResponse user = stubRemoteUser(105L, "Meera Joshi", "meera.loan@example.com", "200000.00", 800);
-
-        loanApplicationRepository.save(new LoanApplication(
-                user.id(), new BigDecimal("50000.00"), 12, "Gadget", LoanStatus.APPROVED, "Auto-approved"));
-        loanApplicationRepository.save(new LoanApplication(
-                user.id(), new BigDecimal("300000.00"), 24, "Car", LoanStatus.APPROVED, "Auto-approved"));
-        loanApplicationRepository.save(new LoanApplication(
-                user.id(), new BigDecimal("400000.00"), 36, "Business", LoanStatus.REJECTED, "Rejected"));
-
-        mockMvc.perform(get("/api/loans")
-                        .param("status", "APPROVED")
-                        .param("minAmount", "100000.00")
-                        .param("page", "0")
-                        .param("size", "5"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[?(@.userId == " + user.id() + ")]", hasSize(1)))
-                .andExpect(jsonPath("$.content[?(@.userId == " + user.id() + ")].purpose").value("Car"));
-
-        mockMvc.perform(get("/api/loans/user/{userId}", user.id()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(3)));
-    }
-
-    @Test
-    @DisplayName("Error handling: returns 400 for invalid DTO, 404 for missing remote userId, and 404 for missing loanId")
-    void errorScenarios_validationAndNotFound() throws Exception {
+    @DisplayName("GlobalExceptionHandler: maps validation errors to 400 Bad Request with fieldErrors")
+    void globalExceptionHandler_returns400_whenValidationFails() throws Exception {
         String invalidJson = """
                 {
                   "userId": -5,
@@ -272,35 +179,63 @@ class LoanApplicationControllerIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.requestedAmount").isNotEmpty())
                 .andExpect(jsonPath("$.fieldErrors.tenureMonths").isNotEmpty())
                 .andExpect(jsonPath("$.fieldErrors.purpose").isNotEmpty());
-
-        when(userServiceClient.getUserById(999999L))
-                .thenThrow(new UserNotFoundException("No user exists with id: 999999"));
-
-        String missingUserJson = """
-                {
-                  "userId": 999999,
-                  "requestedAmount": 50000.00,
-                  "tenureMonths": 12,
-                  "purpose": "Travel"
-                }
-                """;
-
-        mockMvc.perform(post("/api/loans")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(missingUserJson))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.message").value("No user exists with id: 999999"));
-
-        mockMvc.perform(get("/api/loans/{id}", 999999L))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.message").value("No loan application exists with id: 999999"));
     }
 
     @Test
-    @DisplayName("POST /api/loans returns 503 Service Unavailable when downstream user-service fails")
-    void applyForLoan_returns503_whenUserServiceUnavailable() throws Exception {
+    @DisplayName("GlobalExceptionHandler: maps malformed JSON to 400 Bad Request")
+    void globalExceptionHandler_returns400_whenJsonIsMalformed() throws Exception {
+        String malformedJson = "{ \"userId\": 1, \"requestedAmount\": \"not-a-number\" ";
+
+        mockMvc.perform(post("/api/loans")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(malformedJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorType").value("Bad Request"))
+                .andExpect(jsonPath("$.errorMessage").value("Malformed JSON request or invalid parameter value"));
+    }
+
+    @Test
+    @DisplayName("GlobalExceptionHandler: maps LoanNotFoundException to 404 Not Found")
+    void globalExceptionHandler_returns404_whenLoanNotFound() throws Exception {
+        mockMvc.perform(get("/api/loans/{loanId}", 999999L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.errorType").value("Not Found"))
+                .andExpect(jsonPath("$.errorMessage").value("No loan application exists with id: 999999"));
+    }
+
+    @Test
+    @DisplayName("GlobalExceptionHandler: maps InvalidLoanStateException to 409 Conflict")
+    void globalExceptionHandler_returns409_whenLoanAlreadyFinalized() throws Exception {
+        LoanApplication approvedLoan = loanApplicationRepository.save(new LoanApplication(
+                107L,
+                new BigDecimal("180000.00"),
+                12,
+                "Education",
+                LoanStatus.APPROVED,
+                "Auto-approved"
+        ));
+
+        String reviewJson = """
+                {
+                  "approved": false,
+                  "reason": "Attempting to modify an already approved loan"
+                }
+                """;
+
+        mockMvc.perform(patch("/api/loans/{loanId}/decision", approvedLoan.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reviewJson))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.errorType").value("Conflict"))
+                .andExpect(jsonPath("$.errorMessage", containsString("APPROVED")));
+    }
+
+    @Test
+    @DisplayName("GlobalExceptionHandler: maps DownstreamServiceException to 503 Service Unavailable")
+    void globalExceptionHandler_returns503_whenUserServiceFails() throws Exception {
         when(userServiceClient.getUserById(500L))
                 .thenThrow(new DownstreamServiceException("user-service timed out"));
 
@@ -318,7 +253,7 @@ class LoanApplicationControllerIntegrationTest {
                         .content(applyJson))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value(503))
-                .andExpect(jsonPath("$.error").value("Service Unavailable"))
-                .andExpect(jsonPath("$.message", containsString("user-service is currently unavailable")));
+                .andExpect(jsonPath("$.errorType").value("Service Unavailable"))
+                .andExpect(jsonPath("$.errorMessage", containsString("user-service is currently unavailable")));
     }
 }

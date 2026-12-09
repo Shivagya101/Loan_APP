@@ -18,10 +18,10 @@ public class LoggingAspect {
     @Around("execution(* com.loanapp.controller..*(..))")
     public Object logControllerRequestAndResponse(ProceedingJoinPoint joinPoint) throws Throwable {
         String methodName = joinPoint.getSignature().toShortString();
-        String args = Arrays.toString(joinPoint.getArgs());
+        String methodArguments = Arrays.toString(joinPoint.getArgs());
         long startNanos = System.nanoTime();
 
-        log.info("[REQ] {} args={}", methodName, args);
+        log.info("[REQ] {} args={}", methodName, methodArguments);
 
         Object result = joinPoint.proceed();
         long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000;
@@ -39,10 +39,10 @@ public class LoggingAspect {
             long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000;
             log.info("[AOP] {} completed in {} ms", methodName, elapsedMs);
             return result;
-        } catch (Throwable ex) {
+        } catch (Throwable exception) {
             long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000;
-            log.warn("[AOP] {} failed after {} ms: {}", methodName, elapsedMs, ex.getMessage());
-            throw ex;
+            log.warn("[AOP] {} failed after {} ms: {}", methodName, elapsedMs, exception.getMessage());
+            throw exception;
         }
     }
 }

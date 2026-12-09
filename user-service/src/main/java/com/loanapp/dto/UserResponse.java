@@ -13,7 +13,7 @@ public record UserResponse(
         Integer creditScore,
         LocalDateTime createdAt
 ) {
-    public static UserResponse from(User user) {
+    public static UserResponse fromEntity(User user) {
         return new UserResponse(
                 user.getId(),
                 user.getName(),
